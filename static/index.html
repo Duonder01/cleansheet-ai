@@ -658,7 +658,7 @@
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </div>
         <strong id="file-label">Drop PDFs, PNGs, JPGs, or WEBPs here (or click to browse)</strong>
-        <p>Batch-merge multiple receipts into one master CSV &bull; Max 15 MB per file</p>
+        <p>Batch-merge multiple receipts into one master CSV &bull; Paste screenshots with <strong>Ctrl+V</strong> &bull; Max 15 MB per file</p>
         <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
       </div>
 
@@ -702,6 +702,10 @@
       <div class="breakdown hidden" id="group-bar" style="margin-top: 12px; align-items: center;"></div>
       <div class="summary-grid" id="summary-grid"></div>
       <div class="breakdown" id="breakdown"></div>
+      <div style="margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <input type="text" id="table-search" placeholder="Filter rows (e.g. Amazon, Debit, 2026-11)..." style="max-width: 340px; padding: 7px 12px; font-size: 0.86rem;" />
+        <span style="color: var(--muted); font-size: 0.8rem;">Click any column header to sort</span>
+      </div>
 
       <div class="split-view no-preview" id="split-view">
         <div class="doc-pane hidden" id="doc-pane">
@@ -751,6 +755,10 @@
     let previewVisible = true;
     let lastFileResults = [];
     let activeGroupFilter = "all";
+    let sortColIdx = -1;
+    let sortAsc = true;
+    let searchQuery = "";
+    let pasteCounter = 1;
 
     const $ = (id) => document.getElementById(id);
     const dropzone = $("dropzone");
@@ -877,6 +885,20 @@
         addFiles(Array.from(fileInput.files));
         fileInput.value = "";
       }
+    });
+
+    window.addEventListener("paste", (e) => {
+      const tag = (document.activeElement?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || document.activeElement?.isContentEditable) return;
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItem = items.find((item) => item.type.startsWith("image/"));
+      if (!imgItem) return;
+      const blob = imgItem.getAsFile();
+      if (!blob) return;
+      const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg");
+      const pastedFile = new File([blob], `pasted-screenshot-${pasteCounter++}.${ext}`, { type: blob.type });
+      addFiles([pastedFile]);
+      showToast(`Pasted ${pastedFile.name} into batch`);
     });
 
     function clearPreviewUrls() {
@@ -1348,8 +1370,67 @@
         warn.className = "pill pill-amber";
         warn.textContent = `⚠ ${dupCount} possible duplicate rows highlighted`;
         breakdown.appendChild(warn);
+
+        const rmDupsBtn = document.createElement("button");
+        rmDupsBtn.type = "button";
+        rmDupsBtn.className = "btn btn-secondary";
+        rmDupsBtn.style.padding = "5px 12px";
+        rmDupsBtn.style.fontSize = "0.82rem";
+        rmDupsBtn.textContent = "Remove Duplicates";
+        rmDupsBtn.addEventListener("click", removeDuplicateRows);
+        breakdown.appendChild(rmDupsBtn);
       }
     }
+
+    function removeDuplicateRows() {
+      const dateIdx = findCol(["date"]);
+      const amtIdx = findCol(["total", "amount", "price"]);
+      const descIdx = findCol(["vendor", "description", "merchant", "item"]);
+      if (amtIdx === -1) return;
+
+      const seen = new Set();
+      const before = tableData.rows.length;
+      tableData.rows = tableData.rows.filter((row) => {
+        const key = [
+          dateIdx >= 0 ? (row[dateIdx] || "").trim().toLowerCase() : "",
+          (row[amtIdx] || "").trim().toLowerCase(),
+          descIdx >= 0 ? (row[descIdx] || "").trim().toLowerCase() : "",
+        ].join("|");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const removed = before - tableData.rows.length;
+      renderTableBody();
+      showToast(`Removed ${removed} duplicate row${removed === 1 ? "" : "s"}`);
+    }
+
+    function sortByColumn(colIdx) {
+      if (sortColIdx === colIdx) {
+        sortAsc = !sortAsc;
+      } else {
+        sortColIdx = colIdx;
+        sortAsc = true;
+      }
+      tableData.rows.sort((a, b) => {
+        const va = a[colIdx] ?? "";
+        const vb = b[colIdx] ?? "";
+        const na = parseNum(va);
+        const nb = parseNum(vb);
+        if (na !== null && nb !== null) {
+          return sortAsc ? na - nb : nb - na;
+        }
+        return sortAsc
+          ? String(va).localeCompare(String(vb), undefined, { sensitivity: "base" })
+          : String(vb).localeCompare(String(va), undefined, { sensitivity: "base" });
+      });
+      renderTableBody();
+    }
+
+    $("table-search").addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderTableBody();
+    });
 
     function renderTableBody() {
       const dups = computeDuplicateIndices();
@@ -1360,9 +1441,13 @@
 
       const thead = document.createElement("thead");
       const headRow = document.createElement("tr");
-      tableData.columns.forEach((col) => {
+      tableData.columns.forEach((col, cIdx) => {
         const th = document.createElement("th");
-        th.textContent = col;
+        th.style.cursor = "pointer";
+        th.title = `Sort by ${col}`;
+        const arrow = sortColIdx === cIdx ? (sortAsc ? " ▲" : " ▼") : "";
+        th.textContent = col + arrow;
+        th.addEventListener("click", () => sortByColumn(cIdx));
         headRow.appendChild(th);
       });
       const actionTh = document.createElement("th");
@@ -1374,6 +1459,9 @@
 
       const tbody = document.createElement("tbody");
       tableData.rows.forEach((row, rIdx) => {
+        if (searchQuery && !row.some((cell) => String(cell ?? "").toLowerCase().includes(searchQuery))) {
+          return;
+        }
         const tr = document.createElement("tr");
         if (dups.has(rIdx)) tr.classList.add("dup-row");
 
