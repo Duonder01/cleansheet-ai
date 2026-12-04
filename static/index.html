@@ -131,6 +131,91 @@
       max-width: 620px;
       font-size: 1.03rem;
     }
+    .steps-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      max-width: 760px;
+      margin: 20px auto 0;
+      text-align: left;
+    }
+    .step-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-sm);
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.78rem;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #2563eb, #10b981);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .row-del-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 4px 6px;
+      border-radius: 6px;
+      opacity: 0.45;
+      transition: all 0.15s ease;
+    }
+    tbody tr:hover .row-del-btn { opacity: 1; }
+    .row-del-btn:hover {
+      background: #fee2e2;
+      color: var(--red);
+    }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -494,6 +579,11 @@
       <div class="hero-eyebrow">Built for Bookkeepers, Freelancers &amp; Small Teams</div>
       <h1>Messy PDFs &amp; Receipts &rarr; <span class="grad">Clean Excel CSV</span></h1>
       <p>Batch upload bank statements, supplier invoices, or receipt photos. Review auto-totals &amp; duplicates, then export directly to Excel, QuickBooks, or Xero.</p>
+      <div class="steps-strip">
+        <div class="step-pill"><span class="step-num">1</span><span>Drop PDFs or receipt photos</span></div>
+        <div class="step-pill"><span class="step-num">2</span><span>Edit cells &amp; check auto-totals</span></div>
+        <div class="step-pill"><span class="step-num">3</span><span>Export to Excel or QuickBooks</span></div>
+      </div>
     </section>
 
     <div class="card settings-drawer" id="settings-drawer">
@@ -541,6 +631,9 @@
         <span style="color: var(--muted); font-size: 0.84rem;">Tip: Click any extracted cell to edit before exporting</span>
       </div>
 
+      <div class="progress-wrap hidden" id="progress-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
       <div class="status" id="status"></div>
     </div>
 
@@ -556,6 +649,7 @@
             <option value="quickbooks">QuickBooks Online CSV</option>
             <option value="xero">Xero Import CSV</option>
           </select>
+          <button class="btn btn-secondary" id="add-row-btn" type="button">+ Add Row</button>
           <button class="btn btn-secondary hidden" id="toggle-preview-btn" type="button">Hide Document</button>
           <button class="btn btn-secondary" id="copy-tsv-btn" type="button">Copy for Sheets</button>
           <button class="btn btn-green" id="download-csv-btn" type="button">Download CSV</button>
@@ -583,6 +677,8 @@
       <strong>Privacy first:</strong> Uploaded PDFs, statements, and receipt photos are processed in memory and never stored on our servers.
     </footer>
   </div>
+
+  <div class="toast" id="toast"></div>
 
   <div class="modal-backdrop hidden" id="upgrade-modal">
     <div class="modal">
@@ -615,6 +711,27 @@
     const fileInput = $("file-input");
     const extractBtn = $("extract-btn");
     const statusEl = $("status");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function setProgress(pct) {
+      const wrap = $("progress-wrap");
+      const bar = $("progress-bar");
+      if (pct === null) {
+        wrap.classList.add("hidden");
+        bar.style.width = "0%";
+      } else {
+        wrap.classList.remove("hidden");
+        bar.style.width = `${Math.max(8, Math.min(100, pct))}%`;
+      }
+    }
 
     function isPro() {
       return localStorage.getItem("cleansheet_pro") === "1";
@@ -687,7 +804,7 @@
       const key = $("api-key-input").value.trim();
       localStorage.setItem("cleansheet_gemini_key", key);
       $("settings-drawer").classList.remove("open");
-      setStatus("API key saved in browser.");
+      showToast("API key saved in browser");
     });
 
     $("modes").addEventListener("click", (e) => {
@@ -852,9 +969,11 @@
       let errors = [];
 
       try {
+        setProgress(12);
         for (let i = 0; i < selectedFiles.length; i++) {
           const file = selectedFiles[i];
           setStatus(`Processing ${i + 1} of ${selectedFiles.length}: ${file.name}...`);
+          setProgress(((i + 0.3) / selectedFiles.length) * 100);
 
           const form = new FormData();
           form.append("file", file);
@@ -878,6 +997,7 @@
 
           localStorage.setItem("cleansheet_uses", String(getUses() + 1));
           updateCreditsPill();
+          setProgress(((i + 1) / selectedFiles.length) * 100);
         }
 
         if (!mergedRows.length && errors.length) {
@@ -898,11 +1018,13 @@
           setStatus(`Extracted ${mergedRows.length} rows with ${errors.length} file error(s): ${errors[0]}`, true);
         } else {
           setStatus(`Done! Extracted ${mergedRows.length} rows.`);
+          showToast(`Extracted ${mergedRows.length} rows`);
         }
       } catch (err) {
         setStatus(err.message, true);
       } finally {
         extractBtn.disabled = false;
+        setTimeout(() => setProgress(null), 500);
       }
     });
 
@@ -1019,15 +1141,7 @@
       }
     }
 
-    function renderTable(data, sourceLabel = "Extracted Table") {
-      tableData = {
-        columns: data.columns || [],
-        rows: (data.rows || []).map((r) => [...r]),
-      };
-      $("result-title").textContent = sourceLabel;
-      $("result-summary").textContent = data.summary || "";
-      updateSplitView(selectedFiles.length > 0 && sourceLabel !== "Sample Data (Demo)");
-
+    function renderTableBody() {
       const dups = computeDuplicateIndices();
       updateAnalytics(dups.size);
 
@@ -1041,6 +1155,10 @@
         th.textContent = col;
         headRow.appendChild(th);
       });
+      const actionTh = document.createElement("th");
+      actionTh.style.width = "40px";
+      actionTh.style.minWidth = "40px";
+      headRow.appendChild(actionTh);
       thead.appendChild(headRow);
       table.appendChild(thead);
 
@@ -1060,11 +1178,46 @@
           });
           tr.appendChild(td);
         });
+
+        const delTd = document.createElement("td");
+        delTd.style.minWidth = "40px";
+        delTd.style.textAlign = "center";
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "row-del-btn";
+        delBtn.title = "Delete row";
+        delBtn.textContent = "×";
+        delBtn.addEventListener("click", () => {
+          tableData.rows.splice(rIdx, 1);
+          renderTableBody();
+          showToast("Row removed");
+        });
+        delTd.appendChild(delBtn);
+        tr.appendChild(delTd);
+
         tbody.appendChild(tr);
       });
       table.appendChild(tbody);
+    }
+
+    function renderTable(data, sourceLabel = "Extracted Table") {
+      tableData = {
+        columns: data.columns || [],
+        rows: (data.rows || []).map((r) => [...r]),
+      };
+      $("result-title").textContent = sourceLabel;
+      $("result-summary").textContent = data.summary || "";
+      updateSplitView(selectedFiles.length > 0 && sourceLabel !== "Sample Data (Demo)");
+      renderTableBody();
       $("result-card").classList.remove("hidden");
     }
+
+    $("add-row-btn").addEventListener("click", () => {
+      if (!tableData.columns.length) return;
+      tableData.rows.push(tableData.columns.map(() => ""));
+      renderTableBody();
+      showToast("Blank row added");
+    });
 
     function buildExportData(format) {
       if (format === "standard") return tableData;
@@ -1127,6 +1280,7 @@
       a.download = `cleansheet-${selectedMode}-${format}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+      showToast("CSV downloaded!");
     });
 
     $("copy-tsv-btn").addEventListener("click", async () => {
@@ -1137,7 +1291,7 @@
         ...exported.rows.map((r) => r.join("\t")),
       ];
       await navigator.clipboard.writeText(lines.join("\n"));
-      setStatus("Copied! Paste directly into Excel or Google Sheets.");
+      showToast("Copied! Paste into Excel or Google Sheets");
     });
 
     $("close-modal-btn").addEventListener("click", () => {
