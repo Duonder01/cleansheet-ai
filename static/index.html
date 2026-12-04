@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanSheet AI — Messy PDF &amp; Receipt to Clean CSV</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #1a2234;
+      --border: #263147;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .brand-badge {
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+    }
+    .pill-amber {
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.12);
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+    .hero h1 {
+      font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+      margin: 0 0 10px;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      color: var(--muted);
+      margin: 0 auto;
+      max-width: 650px;
+      font-size: 1.02rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .modes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .mode-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .mode-btn strong { display: block; font-size: 0.95rem; }
+    .mode-btn span { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.14);
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 30px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .dropzone p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 16px;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover:not(:disabled) { background: #232d44; }
+    .btn-green { background: var(--green); }
+    .btn-green:hover:not(:disabled) { background: #059669; }
+    select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .status.error { color: var(--red); }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.2rem; font-weight: 700; margin-top: 2px; }
+    .breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      min-width: 100px;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tr.dup-row td {
+      background: rgba(245, 158, 11, 0.12);
+    }
+    td[contenteditable="true"]:focus {
+      outline: 2px solid var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .settings-drawer {
+      display: none;
+      margin-bottom: 18px;
+    }
+    .settings-drawer.open { display: block; }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    input[type="password"], input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .hidden { display: none !important; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 24px;
+    }
+    .modal h3 { margin: 0 0 8px; }
+    .modal p { color: var(--muted); font-size: 0.93rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-badge">CS</div>
+        <span>CleanSheet AI</span>
+      </div>
+      <div class="header-actions">
+        <span class="pill" id="credits-pill" style="cursor: pointer;" title="Click to upgrade or enter license key">3 free conversions left</span>
+        <button class="btn btn-secondary" id="toggle-settings-btn" type="button">API Key</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <h1>Messy PDFs &amp; Receipts &rarr; Clean Excel CSV</h1>
+      <p>Batch upload bank statements, supplier invoices, or receipt photos. Review auto-totals &amp; duplicates, then export to Excel, QuickBooks, or Xero.</p>
+    </section>
+
+    <div class="card settings-drawer" id="settings-drawer">
+      <strong>Gemini API Key (Free tier at aistudio.google.com)</strong>
+      <p style="color: var(--muted); font-size: 0.85rem; margin: 4px 0 8px;">
+        Saved only in your browser for local testing. In production, set <code>GEMINI_API_KEY</code> on the server.
+      </p>
+      <div class="input-row">
+        <input type="password" id="api-key-input" placeholder="AIza..." />
+        <button class="btn" id="save-key-btn" type="button">Save Key</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="modes" id="modes">
+        <button class="mode-btn active" data-mode="statement" type="button">
+          <strong>Bank / Card Statement</strong>
+          <span>Date, Description, Category, Amount, Type, Balance</span>
+        </button>
+        <button class="mode-btn" data-mode="invoice" type="button">
+          <strong>Invoice / Receipt</strong>
+          <span>Vendor, Date, Invoice #, Item, Qty, Price, Tax, Total</span>
+        </button>
+        <button class="mode-btn" data-mode="table" type="button">
+          <strong>Any PDF Table</strong>
+          <span>Auto-detects columns and extracts every row</span>
+        </button>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <strong id="file-label">Drop one or many PDFs, PNGs, JPGs, or WEBPs here (or click to browse)</strong>
+        <p>Batch-merge multiple receipts into one master CSV &bull; Max 15 MB per file</p>
+        <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
+      </div>
+
+      <div class="controls">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="btn" id="extract-btn" type="button" disabled>Extract to Table</button>
+          <button class="btn btn-secondary hidden" id="clear-btn" type="button">Clear Files</button>
+          <button class="btn btn-secondary" id="sample-btn" type="button">Try Sample Data (No Key Needed)</button>
+        </div>
+        <span style="color: var(--muted); font-size: 0.84rem;">Tip: Click any cell to edit before exporting</span>
+      </div>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card hidden" id="result-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <strong id="result-title">Extracted Table</strong>
+          <div id="result-summary" style="color: var(--muted); font-size: 0.86rem;"></div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <select id="export-format" title="Choose CSV format">
+            <option value="standard">Standard CSV (All Columns)</option>
+            <option value="quickbooks">QuickBooks Online CSV</option>
+            <option value="xero">Xero Import CSV</option>
+          </select>
+          <button class="btn btn-secondary" id="copy-tsv-btn" type="button">Copy for Sheets</button>
+          <button class="btn btn-green" id="download-csv-btn" type="button">Download CSV</button>
+        </div>
+      </div>
+
+      <div class="summary-grid" id="summary-grid"></div>
+      <div class="breakdown" id="breakdown"></div>
+
+      <div class="table-wrap">
+        <table id="preview-table"></table>
+      </div>
+    </div>
+
+    <footer style="text-align: center; color: var(--muted); font-size: 0.84rem; margin-top: 28px;">
+      <strong>Privacy first:</strong> Uploaded PDFs, statements, and receipt photos are processed in memory and never stored on our servers.
+    </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="upgrade-modal">
+    <div class="modal">
+      <h3>Unlock CleanSheet Pro</h3>
+      <p>Get unlimited batch PDF &amp; receipt extractions, QuickBooks/Xero presets, and priority processing.</p>
+      <div style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
+        <a class="btn btn-green" href="#checkout" id="checkout-link" target="_blank" rel="noopener">Upgrade — $15/mo</a>
+        <button class="btn btn-secondary" id="close-modal-btn" type="button">Close</button>
+      </div>
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 18px 0;" />
+      <strong style="font-size: 0.9rem;">Already paid? Enter your License Key</strong>
+      <div class="input-row" style="margin-top: 8px;">
+        <input type="text" id="license-key-input" placeholder="Paste license key..." />
+        <button class="btn" id="verify-license-btn" type="button">Unlock</button>
+      </div>
+      <div class="status" id="license-status"></div>
+    </div>
+  </div>
+
+  <script>
+    const FREE_LIMIT = 3;
+    let selectedMode = "statement";
+    let selectedFiles = [];
+    let tableData = { columns: [], rows: [] };
+
+    const $ = (id) => document.getElementById(id);
+    const dropzone = $("dropzone");
+    const fileInput = $("file-input");
+    const extractBtn = $("extract-btn");
+    const statusEl = $("status");
+
+    function isPro() {
+      return localStorage.getItem("cleansheet_pro") === "1";
+    }
+
+    function getUses() {
+      return Number(localStorage.getItem("cleansheet_uses") || "0");
+    }
+
+    function updateCreditsPill() {
+      const pill = $("credits-pill");
+      if (isPro()) {
+        pill.textContent = "PRO • Unlimited";
+        pill.style.borderColor = "rgba(16, 185, 129, 0.5)";
+        pill.style.color = "#6ee7b7";
+        return;
+      }
+      const left = Math.max(0, FREE_LIMIT - getUses());
+      pill.textContent = `${left} free conversion${left === 1 ? "" : "s"} left`;
+    }
+
+    $("credits-pill").addEventListener("click", () => {
+      $("upgrade-modal").classList.remove("hidden");
+    });
+
+    fetch("/api/config")
+      .then((r) => r.json())
+      .then((cfg) => {
+        if (cfg.checkout_url) $("checkout-link").href = cfg.checkout_url;
+      })
+      .catch(() => {});
+
+    $("verify-license-btn").addEventListener("click", async () => {
+      const key = $("license-key-input").value.trim();
+      const lStatus = $("license-status");
+      if (!key) return;
+      lStatus.textContent = "Verifying...";
+      lStatus.className = "status";
+      try {
+        const res = await fetch("/api/verify-license", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ license_key: key }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.valid) throw new Error(data.error || "Invalid license key.");
+        localStorage.setItem("cleansheet_pro", "1");
+        updateCreditsPill();
+        lStatus.textContent = "Pro unlocked! Enjoy unlimited extractions.";
+        setTimeout(() => $("upgrade-modal").classList.add("hidden"), 900);
+      } catch (err) {
+        lStatus.textContent = err.message;
+        lStatus.className = "status error";
+      }
+    });
+
+    $("api-key-input").value = localStorage.getItem("cleansheet_gemini_key") || "";
+    updateCreditsPill();
+
+    $("toggle-settings-btn").addEventListener("click", () => {
+      $("settings-drawer").classList.toggle("open");
+    });
+
+    $("api-key-input").addEventListener("input", () => {
+      localStorage.setItem("cleansheet_gemini_key", $("api-key-input").value.trim());
+    });
+
+    $("save-key-btn").addEventListener("click", () => {
+      const key = $("api-key-input").value.trim();
+      localStorage.setItem("cleansheet_gemini_key", key);
+      $("settings-drawer").classList.remove("open");
+      setStatus("API key saved in browser.");
+    });
+
+    $("modes").addEventListener("click", (e) => {
+      const btn = e.target.closest(".mode-btn");
+      if (!btn) return;
+      document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedMode = btn.dataset.mode;
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) setFiles(Array.from(e.dataTransfer.files));
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) setFiles(Array.from(fileInput.files));
+    });
+
+    $("clear-btn").addEventListener("click", () => {
+      selectedFiles = [];
+      fileInput.value = "";
+      $("file-label").textContent = "Drop one or many PDFs, PNGs, JPGs, or WEBPs here (or click to browse)";
+      extractBtn.disabled = true;
+      extractBtn.textContent = "Extract to Table";
+      $("clear-btn").classList.add("hidden");
+      $("sample-btn").classList.remove("hidden");
+      $("result-card").classList.add("hidden");
+      tableData = { columns: [], rows: [] };
+      setStatus("");
+    });
+
+    function setFiles(files) {
+      selectedFiles = files;
+      if (files.length === 1) {
+        $("file-label").textContent = `Selected: ${files[0].name} (${(files[0].size / 1024).toFixed(1)} KB)`;
+        extractBtn.textContent = `Extract "${files[0].name}"`;
+      } else {
+        const totalKb = files.reduce((s, f) => s + f.size, 0) / 1024;
+        $("file-label").textContent = `Selected ${files.length} files (${totalKb.toFixed(1)} KB total) — will merge into 1 CSV`;
+        extractBtn.textContent = `Extract & Merge ${files.length} Files`;
+      }
+      extractBtn.disabled = false;
+      $("clear-btn").classList.remove("hidden");
+      $("sample-btn").classList.add("hidden");
+      $("result-card").classList.add("hidden");
+      tableData = { columns: [], rows: [] };
+      setStatus("");
+    }
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.className = isError ? "status error" : "status";
+    }
+
+    $("sample-btn").addEventListener("click", async () => {
+      setStatus("Loading sample data...");
+      try {
+        const res = await fetch(`/api/sample?mode=${encodeURIComponent(selectedMode)}`);
+        const data = await res.json();
+        renderTable(data, "Sample Data (Demo)");
+        setStatus("Sample loaded. Edit any cell or click Download CSV.");
+      } catch (err) {
+        setStatus("Failed to load sample data.", true);
+      }
+    });
+
+    extractBtn.addEventListener("click", async () => {
+      if (!selectedFiles.length) return;
+      if (!isPro() && getUses() + selectedFiles.length > FREE_LIMIT && getUses() >= FREE_LIMIT) {
+        $("upgrade-modal").classList.remove("hidden");
+        return;
+      }
+
+      const localKey = ($("api-key-input").value || localStorage.getItem("cleansheet_gemini_key") || "").trim();
+      extractBtn.disabled = true;
+
+      const isBatch = selectedFiles.length > 1;
+      let mergedColumns = [];
+      let mergedRows = [];
+      let summaries = [];
+      let errors = [];
+
+      try {
+        for (let i = 0; i < selectedFiles.length; i++) {
+          const file = selectedFiles[i];
+          setStatus(`Processing ${i + 1} of ${selectedFiles.length}: ${file.name}...`);
+
+          const form = new FormData();
+          form.append("file", file);
+          form.append("mode", selectedMode);
+          if (localKey) form.append("api_key", localKey);
+
+          const res = await fetch("/api/extract", { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) {
+            errors.push(`${file.name}: ${data.error || "Extraction failed"}`);
+            continue;
+          }
+
+          if (!mergedColumns.length) {
+            mergedColumns = isBatch ? ["Source File", ...data.columns] : [...data.columns];
+          }
+          for (const row of data.rows || []) {
+            mergedRows.push(isBatch ? [file.name, ...row] : [...row]);
+          }
+          if (data.summary) summaries.push(data.summary);
+
+          localStorage.setItem("cleansheet_uses", String(getUses() + 1));
+          updateCreditsPill();
+        }
+
+        if (!mergedRows.length && errors.length) {
+          throw new Error(errors.join(" | "));
+        }
+
+        const label = isBatch
+          ? `Merged ${selectedFiles.length - errors.length} of ${selectedFiles.length} files`
+          : `Extracted from ${selectedFiles[0].name}`;
+
+        renderTable({
+          columns: mergedColumns,
+          rows: mergedRows,
+          summary: summaries.slice(0, 2).join(" • "),
+        }, label);
+
+        if (errors.length) {
+          setStatus(`Extracted ${mergedRows.length} rows with ${errors.length} file error(s): ${errors[0]}`, true);
+        } else {
+          setStatus(`Done! Extracted ${mergedRows.length} rows.`);
+        }
+      } catch (err) {
+        setStatus(err.message, true);
+      } finally {
+        extractBtn.disabled = false;
+      }
+    });
+
+    function parseNum(val) {
+      const cleaned = String(val ?? "").replace(/[^0-9.-]/g, "");
+      const n = Number(cleaned);
+      return Number.isFinite(n) && cleaned !== "" ? n : null;
+    }
+
+    function findCol(patterns) {
+      return tableData.columns.findIndex((c) => {
+        const lower = c.toLowerCase();
+        return patterns.some((p) => lower.includes(p));
+      });
+    }
+
+    function computeDuplicateIndices() {
+      const dateIdx = findCol(["date"]);
+      const amtIdx = findCol(["total", "amount", "price"]);
+      const descIdx = findCol(["vendor", "description", "merchant", "item"]);
+      const seen = new Map();
+      const dups = new Set();
+
+      if (amtIdx === -1) return dups;
+
+      tableData.rows.forEach((row, idx) => {
+        const key = [
+          dateIdx >= 0 ? (row[dateIdx] || "").trim().toLowerCase() : "",
+          (row[amtIdx] || "").trim().toLowerCase(),
+          descIdx >= 0 ? (row[descIdx] || "").trim().toLowerCase() : "",
+        ].join("|");
+        if (seen.has(key)) {
+          dups.add(seen.get(key));
+          dups.add(idx);
+        } else {
+          seen.set(key, idx);
+        }
+      });
+      return dups;
+    }
+
+    function updateAnalytics(dupCount) {
+      const grid = $("summary-grid");
+      const breakdown = $("breakdown");
+      grid.innerHTML = "";
+      breakdown.innerHTML = "";
+
+      const amtIdx = findCol(["total", "amount"]);
+      const taxIdx = findCol(["tax"]);
+      const typeIdx = findCol(["type"]);
+      const groupIdx = findCol(["category", "vendor"]);
+
+      let grandTotal = 0;
+      let totalTax = 0;
+      const groupTotals = new Map();
+
+      tableData.rows.forEach((row) => {
+        const amt = amtIdx >= 0 ? parseNum(row[amtIdx]) : null;
+        if (amt !== null) {
+          const isDebit = typeIdx >= 0 && String(row[typeIdx]).toLowerCase().includes("debit");
+          grandTotal += (typeIdx >= 0 && isDebit) ? -Math.abs(amt) : amt;
+          if (groupIdx >= 0) {
+            const label = (row[groupIdx] || "Uncategorized").trim() || "Uncategorized";
+            groupTotals.set(label, (groupTotals.get(label) || 0) + Math.abs(amt));
+          }
+        }
+        const tax = taxIdx >= 0 ? parseNum(row[taxIdx]) : null;
+        if (tax !== null) totalTax += tax;
+      });
+
+      const stats = [
+        { label: "Total Rows", value: String(tableData.rows.length) },
+      ];
+      if (amtIdx >= 0) {
+        stats.push({
+          label: typeIdx >= 0 ? "Net Amount" : "Grand Total",
+          value: grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        });
+      }
+      if (taxIdx >= 0) {
+        stats.push({
+          label: "Total Tax",
+          value: totalTax.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        });
+      }
+      if (dupCount > 0) {
+        stats.push({ label: "Possible Duplicates", value: `${dupCount} rows` });
+      }
+
+      stats.forEach((s) => {
+        const div = document.createElement("div");
+        div.className = "stat-box";
+        div.innerHTML = `<div class="stat-label">${s.label}</div><div class="stat-value">${s.value}</div>`;
+        grid.appendChild(div);
+      });
+
+      if (groupTotals.size > 0) {
+        const top = Array.from(groupTotals.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6);
+        top.forEach(([name, sum]) => {
+          const span = document.createElement("span");
+          span.className = "pill";
+          span.textContent = `${name}: ${sum.toFixed(2)}`;
+          breakdown.appendChild(span);
+        });
+      }
+
+      if (dupCount > 0) {
+        const warn = document.createElement("span");
+        warn.className = "pill pill-amber";
+        warn.textContent = `⚠ ${dupCount} possible duplicate rows highlighted`;
+        breakdown.appendChild(warn);
+      }
+    }
+
+    function renderTable(data, sourceLabel = "Extracted Table") {
+      tableData = {
+        columns: data.columns || [],
+        rows: (data.rows || []).map((r) => [...r]),
+      };
+      $("result-title").textContent = sourceLabel;
+      $("result-summary").textContent = data.summary || "";
+
+      const dups = computeDuplicateIndices();
+      updateAnalytics(dups.size);
+
+      const table = $("preview-table");
+      table.innerHTML = "";
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      tableData.columns.forEach((col) => {
+        const th = document.createElement("th");
+        th.textContent = col;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      tableData.rows.forEach((row, rIdx) => {
+        const tr = document.createElement("tr");
+        if (dups.has(rIdx)) tr.classList.add("dup-row");
+
+        tableData.columns.forEach((_, cIdx) => {
+          const td = document.createElement("td");
+          td.contentEditable = "true";
+          td.textContent = row[cIdx] ?? "";
+          td.addEventListener("input", () => {
+            tableData.rows[rIdx][cIdx] = td.textContent;
+            const newDups = computeDuplicateIndices();
+            updateAnalytics(newDups.size);
+          });
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      $("result-card").classList.remove("hidden");
+    }
+
+    function buildExportData(format) {
+      if (format === "standard") return tableData;
+
+      const dateIdx = findCol(["date"]);
+      const descIdx = findCol(["description", "item", "vendor"]);
+      const payeeIdx = findCol(["vendor", "description", "merchant"]);
+      const amtIdx = findCol(["total", "amount"]);
+      const typeIdx = findCol(["type"]);
+
+      const getSignedAmount = (row) => {
+        const n = amtIdx >= 0 ? parseNum(row[amtIdx]) : 0;
+        if (n === null) return "0.00";
+        const isDebit = typeIdx >= 0 && String(row[typeIdx]).toLowerCase().includes("debit");
+        return (isDebit ? -Math.abs(n) : n).toFixed(2);
+      };
+
+      if (format === "quickbooks") {
+        return {
+          columns: ["Date", "Description", "Amount"],
+          rows: tableData.rows.map((r) => [
+            dateIdx >= 0 ? r[dateIdx] : "",
+            descIdx >= 0 ? r[descIdx] : "",
+            getSignedAmount(r),
+          ]),
+        };
+      }
+
+      if (format === "xero") {
+        return {
+          columns: ["Date", "Amount", "Payee", "Description"],
+          rows: tableData.rows.map((r) => [
+            dateIdx >= 0 ? r[dateIdx] : "",
+            getSignedAmount(r),
+            payeeIdx >= 0 ? r[payeeIdx] : "",
+            descIdx >= 0 ? r[descIdx] : "",
+          ]),
+        };
+      }
+      return tableData;
+    }
+
+    function escapeCsv(val) {
+      const str = String(val ?? "");
+      if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+      return str;
+    }
+
+    $("download-csv-btn").addEventListener("click", () => {
+      const format = $("export-format").value;
+      const exported = buildExportData(format);
+      const lines = [
+        exported.columns.map(escapeCsv).join(","),
+        ...exported.rows.map((r) => r.map(escapeCsv).join(",")),
+      ];
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cleansheet-${selectedMode}-${format}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $("copy-tsv-btn").addEventListener("click", async () => {
+      const format = $("export-format").value;
+      const exported = buildExportData(format);
+      const lines = [
+        exported.columns.join("\t"),
+        ...exported.rows.map((r) => r.join("\t")),
+      ];
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setStatus("Copied! Paste directly into Excel or Google Sheets.");
+    });
+
+    $("close-modal-btn").addEventListener("click", () => {
+      $("upgrade-modal").classList.add("hidden");
+    });
+  </script>
+</body>
+</html>

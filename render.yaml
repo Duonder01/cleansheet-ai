@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: cleansheet-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --timeout 120
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CHECKOUT_URL
+        sync: false
+      - key: PRO_LICENSE_KEYS
+        sync: false
