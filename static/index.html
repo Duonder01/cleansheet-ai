@@ -320,6 +320,66 @@
       margin-top: 16px;
       background: var(--surface);
     }
+    .split-view {
+      display: grid;
+      grid-template-columns: minmax(280px, 38%) 1fr;
+      gap: 16px;
+      margin-top: 16px;
+      align-items: start;
+    }
+    .split-view.no-preview {
+      grid-template-columns: 1fr;
+    }
+    .split-view .table-wrap {
+      margin-top: 0;
+    }
+    .doc-pane {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      overflow: hidden;
+      position: sticky;
+      top: 16px;
+    }
+    .doc-pane-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .doc-pane-body {
+      padding: 10px;
+      max-height: 520px;
+      overflow: auto;
+      display: grid;
+      place-items: center;
+    }
+    .doc-pane-body img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+    .doc-pane-body iframe {
+      width: 100%;
+      height: 480px;
+      border: 0;
+      border-radius: 8px;
+      background: #fff;
+    }
+    @media (max-width: 820px) {
+      .split-view {
+        grid-template-columns: 1fr;
+      }
+      .doc-pane {
+        position: static;
+      }
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -496,6 +556,7 @@
             <option value="quickbooks">QuickBooks Online CSV</option>
             <option value="xero">Xero Import CSV</option>
           </select>
+          <button class="btn btn-secondary hidden" id="toggle-preview-btn" type="button">Hide Document</button>
           <button class="btn btn-secondary" id="copy-tsv-btn" type="button">Copy for Sheets</button>
           <button class="btn btn-green" id="download-csv-btn" type="button">Download CSV</button>
         </div>
@@ -504,8 +565,17 @@
       <div class="summary-grid" id="summary-grid"></div>
       <div class="breakdown" id="breakdown"></div>
 
-      <div class="table-wrap">
-        <table id="preview-table"></table>
+      <div class="split-view no-preview" id="split-view">
+        <div class="doc-pane hidden" id="doc-pane">
+          <div class="doc-pane-header">
+            <span>Original Document</span>
+            <select id="doc-preview-select" style="padding: 4px 8px; font-size: 0.78rem; max-width: 180px;"></select>
+          </div>
+          <div class="doc-pane-body" id="doc-pane-body"></div>
+        </div>
+        <div class="table-wrap">
+          <table id="preview-table"></table>
+        </div>
       </div>
     </div>
 
@@ -537,6 +607,8 @@
     let selectedMode = "statement";
     let selectedFiles = [];
     let tableData = { columns: [], rows: [] };
+    let previewUrls = [];
+    let previewVisible = true;
 
     const $ = (id) => document.getElementById(id);
     const dropzone = $("dropzone");
@@ -641,7 +713,65 @@
       if (fileInput.files.length) setFiles(Array.from(fileInput.files));
     });
 
+    function clearPreviewUrls() {
+      previewUrls.forEach((u) => URL.revokeObjectURL(u));
+      previewUrls = [];
+    }
+
+    function showDocPreview(index) {
+      const body = $("doc-pane-body");
+      body.innerHTML = "";
+      const file = selectedFiles[index];
+      const url = previewUrls[index];
+      if (!file || !url) return;
+
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        const iframe = document.createElement("iframe");
+        iframe.src = url;
+        body.appendChild(iframe);
+      } else {
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = file.name;
+        body.appendChild(img);
+      }
+    }
+
+    function updateSplitView(hasFiles) {
+      const splitView = $("split-view");
+      const docPane = $("doc-pane");
+      const toggleBtn = $("toggle-preview-btn");
+
+      if (!hasFiles || !selectedFiles.length) {
+        docPane.classList.add("hidden");
+        toggleBtn.classList.add("hidden");
+        splitView.classList.add("no-preview");
+        return;
+      }
+
+      toggleBtn.classList.remove("hidden");
+      toggleBtn.textContent = previewVisible ? "Hide Document" : "Show Document";
+
+      if (previewVisible) {
+        docPane.classList.remove("hidden");
+        splitView.classList.remove("no-preview");
+      } else {
+        docPane.classList.add("hidden");
+        splitView.classList.add("no-preview");
+      }
+    }
+
+    $("toggle-preview-btn").addEventListener("click", () => {
+      previewVisible = !previewVisible;
+      updateSplitView(selectedFiles.length > 0);
+    });
+
+    $("doc-preview-select").addEventListener("change", (e) => {
+      showDocPreview(Number(e.target.value));
+    });
+
     $("clear-btn").addEventListener("click", () => {
+      clearPreviewUrls();
       selectedFiles = [];
       fileInput.value = "";
       $("file-label").textContent = "Drop PDFs, PNGs, JPGs, or WEBPs here (or click to browse)";
@@ -651,11 +781,27 @@
       $("sample-btn").classList.remove("hidden");
       $("result-card").classList.add("hidden");
       tableData = { columns: [], rows: [] };
+      updateSplitView(false);
       setStatus("");
     });
 
     function setFiles(files) {
+      clearPreviewUrls();
       selectedFiles = files;
+      previewUrls = files.map((f) => URL.createObjectURL(f));
+      previewVisible = true;
+
+      const select = $("doc-preview-select");
+      select.innerHTML = "";
+      files.forEach((f, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = f.name;
+        select.appendChild(opt);
+      });
+      select.classList.toggle("hidden", files.length <= 1);
+      showDocPreview(0);
+
       if (files.length === 1) {
         $("file-label").textContent = `Selected: ${files[0].name} (${(files[0].size / 1024).toFixed(1)} KB)`;
         extractBtn.textContent = `Extract "${files[0].name}"`;
@@ -880,6 +1026,7 @@
       };
       $("result-title").textContent = sourceLabel;
       $("result-summary").textContent = data.summary || "";
+      updateSplitView(selectedFiles.length > 0 && sourceLabel !== "Sample Data (Demo)");
 
       const dups = computeDuplicateIndices();
       updateAnalytics(dups.size);
