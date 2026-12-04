@@ -4,38 +4,50 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CleanSheet AI — Messy PDF &amp; Receipt to Clean CSV</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #1a2234;
-      --border: #263147;
-      --text: #eef2ff;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --green: #10b981;
-      --red: #ef4444;
-      --amber: #f59e0b;
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --green: #059669;
+      --green-hover: #047857;
+      --red: #dc2626;
+      --amber: #d97706;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(37, 99, 235, 0.09), transparent 60%),
+        radial-gradient(800px 380px at 85% -5%, rgba(16, 185, 129, 0.09), transparent 55%),
+        var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
     .container {
-      max-width: 1060px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 28px 20px 64px;
+      padding: 24px 20px 64px;
     }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 30px;
+      margin-bottom: 36px;
       gap: 12px;
       flex-wrap: wrap;
     }
@@ -43,18 +55,21 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      font-weight: 700;
-      font-size: 1.15rem;
+      font-weight: 800;
+      font-size: 1.18rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
     }
     .brand-badge {
-      background: linear-gradient(135deg, #3b82f6, #10b981);
+      background: linear-gradient(135deg, #2563eb, #10b981);
       color: #fff;
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
       font-size: 0.95rem;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
     .header-actions {
       display: flex;
@@ -62,73 +77,133 @@
       gap: 10px;
     }
     .pill {
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 6px 12px;
+      padding: 6px 13px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s ease;
+    }
+    .pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
     }
     .pill-amber {
-      border-color: rgba(245, 158, 11, 0.5);
-      color: #fcd34d;
-      background: rgba(245, 158, 11, 0.12);
+      border-color: #fcd34d;
+      color: #b45309;
+      background: #fffbeb;
     }
     .hero {
       text-align: center;
-      margin-bottom: 26px;
+      margin-bottom: 30px;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid #bfdbfe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 14px;
     }
     .hero h1 {
-      font-size: clamp(1.7rem, 3.2vw, 2.5rem);
-      margin: 0 0 10px;
-      letter-spacing: -0.02em;
+      font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+      font-weight: 800;
+      margin: 0 0 12px;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(135deg, #2563eb, #059669);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     .hero p {
       color: var(--muted);
       margin: 0 auto;
-      max-width: 650px;
-      font-size: 1.02rem;
+      max-width: 620px;
+      font-size: 1.03rem;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-      margin-bottom: 20px;
+      border-radius: 18px;
+      padding: 24px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .modes {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 10px;
-      margin-bottom: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
     }
     .mode-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      background: var(--surface);
+      border: 1.5px solid var(--border);
       color: var(--text);
-      padding: 12px 14px;
-      border-radius: 10px;
+      padding: 14px 16px;
+      border-radius: 12px;
       cursor: pointer;
       text-align: left;
-      transition: border-color 0.15s, background 0.15s;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .mode-btn strong { display: block; font-size: 0.95rem; }
-    .mode-btn span { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .mode-btn:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .mode-btn strong {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+    .mode-btn span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 3px;
+    }
     .mode-btn.active {
       border-color: var(--accent);
-      background: rgba(59, 130, 246, 0.14);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
     .dropzone {
-      border: 2px dashed var(--border);
-      border-radius: 12px;
-      padding: 30px 20px;
+      border: 2px dashed var(--border-strong);
+      background: #fafcff;
+      border-radius: 14px;
+      padding: 36px 20px;
       text-align: center;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
+      transition: all 0.2s ease;
+    }
+    .dropzone:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
     .dropzone.dragover {
       border-color: var(--accent);
-      background: rgba(59, 130, 246, 0.08);
+      background: #dbeafe;
+      transform: scale(1.005);
+    }
+    .dropzone-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 10px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
     }
     .dropzone p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
     .controls {
@@ -137,71 +212,113 @@
       gap: 10px;
       align-items: center;
       justify-content: space-between;
-      margin-top: 16px;
+      margin-top: 18px;
     }
     .btn {
       background: var(--accent);
       color: #fff;
       border: none;
-      padding: 10px 16px;
-      border-radius: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
       font-weight: 600;
       font-size: 0.92rem;
+      font-family: inherit;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
+      text-decoration: none;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+      transition: all 0.16s ease;
     }
-    .btn:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+    }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
     .btn-secondary {
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
+      box-shadow: var(--shadow-sm);
     }
-    .btn-secondary:hover:not(:disabled) { background: #232d44; }
-    .btn-green { background: var(--green); }
-    .btn-green:hover:not(:disabled) { background: #059669; }
-    select {
+    .btn-secondary:hover:not(:disabled) {
       background: var(--surface-2);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-green {
+      background: var(--green);
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.22);
+    }
+    .btn-green:hover:not(:disabled) {
+      background: var(--green-hover);
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28);
+    }
+    select {
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 9px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       font-size: 0.9rem;
+      font-family: inherit;
+      font-weight: 500;
       cursor: pointer;
+      box-shadow: var(--shadow-sm);
+    }
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
     .status {
-      margin-top: 12px;
+      margin-top: 14px;
       font-size: 0.9rem;
       color: var(--muted);
+      font-weight: 500;
+      min-height: 20px;
     }
     .status.error { color: var(--red); }
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin-top: 14px;
+      gap: 12px;
+      margin-top: 16px;
     }
     .stat-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
+      border-radius: 12px;
+      padding: 12px 14px;
     }
-    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    .stat-value { font-size: 1.2rem; font-weight: 700; margin-top: 2px; }
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--text);
+    }
     .breakdown {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 12px;
     }
     .table-wrap {
       overflow-x: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-top: 14px;
+      border-radius: 12px;
+      margin-top: 16px;
+      background: var(--surface);
     }
     table {
       width: 100%;
@@ -211,28 +328,35 @@
     th, td {
       border-bottom: 1px solid var(--border);
       border-right: 1px solid var(--border);
-      padding: 8px 10px;
+      padding: 10px 12px;
       text-align: left;
       min-width: 100px;
     }
+    th:last-child, td:last-child { border-right: none; }
+    tr:last-child td { border-bottom: none; }
     th {
       background: var(--surface-2);
       color: var(--muted);
       font-weight: 600;
       white-space: nowrap;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }
-    tr.dup-row td {
-      background: rgba(245, 158, 11, 0.12);
-    }
+    tbody tr:hover td { background: #f8fafc; }
+    tr.dup-row td { background: #fef3c7; }
     td[contenteditable="true"]:focus {
       outline: 2px solid var(--accent);
-      background: rgba(59, 130, 246, 0.08);
+      background: var(--accent-soft);
     }
     .settings-drawer {
       display: none;
-      margin-bottom: 18px;
+      margin-bottom: 20px;
     }
-    .settings-drawer.open { display: block; }
+    .settings-drawer.open {
+      display: block;
+      animation: fadeUp 0.2s ease;
+    }
     .input-row {
       display: flex;
       gap: 10px;
@@ -242,18 +366,30 @@
     input[type="password"], input[type="text"] {
       flex: 1;
       min-width: 240px;
-      background: var(--bg);
-      border: 1px solid var(--border);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
       color: var(--text);
-      padding: 9px 12px;
-      border-radius: 8px;
+      padding: 10px 13px;
+      border-radius: 10px;
       font-size: 0.9rem;
+      font-family: inherit;
+    }
+    input[type="password"]:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
     .hidden { display: none !important; }
+    .fade-in { animation: fadeUp 0.25s ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.7);
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
       display: grid;
       place-items: center;
       padding: 20px;
@@ -262,13 +398,23 @@
     .modal {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 18px;
       max-width: 440px;
       width: 100%;
-      padding: 24px;
+      padding: 26px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+      animation: fadeUp 0.2s ease;
     }
-    .modal h3 { margin: 0 0 8px; }
-    .modal p { color: var(--muted); font-size: 0.93rem; }
+    .modal h3 { margin: 0 0 8px; font-size: 1.25rem; }
+    .modal p { color: var(--muted); font-size: 0.93rem; margin: 0; }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -285,12 +431,13 @@
     </header>
 
     <section class="hero">
-      <h1>Messy PDFs &amp; Receipts &rarr; Clean Excel CSV</h1>
-      <p>Batch upload bank statements, supplier invoices, or receipt photos. Review auto-totals &amp; duplicates, then export to Excel, QuickBooks, or Xero.</p>
+      <div class="hero-eyebrow">Built for Bookkeepers, Freelancers &amp; Small Teams</div>
+      <h1>Messy PDFs &amp; Receipts &rarr; <span class="grad">Clean Excel CSV</span></h1>
+      <p>Batch upload bank statements, supplier invoices, or receipt photos. Review auto-totals &amp; duplicates, then export directly to Excel, QuickBooks, or Xero.</p>
     </section>
 
     <div class="card settings-drawer" id="settings-drawer">
-      <strong>Gemini API Key (Free tier at aistudio.google.com)</strong>
+      <strong>Gemini API Key (Optional if configured on server)</strong>
       <p style="color: var(--muted); font-size: 0.85rem; margin: 4px 0 8px;">
         Saved only in your browser for local testing. In production, set <code>GEMINI_API_KEY</code> on the server.
       </p>
@@ -317,7 +464,10 @@
       </div>
 
       <div class="dropzone" id="dropzone">
-        <strong id="file-label">Drop one or many PDFs, PNGs, JPGs, or WEBPs here (or click to browse)</strong>
+        <div class="dropzone-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <strong id="file-label">Drop PDFs, PNGs, JPGs, or WEBPs here (or click to browse)</strong>
         <p>Batch-merge multiple receipts into one master CSV &bull; Max 15 MB per file</p>
         <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
       </div>
@@ -326,19 +476,19 @@
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="btn" id="extract-btn" type="button" disabled>Extract to Table</button>
           <button class="btn btn-secondary hidden" id="clear-btn" type="button">Clear Files</button>
-          <button class="btn btn-secondary" id="sample-btn" type="button">Try Sample Data (No Key Needed)</button>
+          <button class="btn btn-secondary" id="sample-btn" type="button">Try Sample Data</button>
         </div>
-        <span style="color: var(--muted); font-size: 0.84rem;">Tip: Click any cell to edit before exporting</span>
+        <span style="color: var(--muted); font-size: 0.84rem;">Tip: Click any extracted cell to edit before exporting</span>
       </div>
 
       <div class="status" id="status"></div>
     </div>
 
-    <div class="card hidden" id="result-card">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <div class="card hidden fade-in" id="result-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div>
-          <strong id="result-title">Extracted Table</strong>
-          <div id="result-summary" style="color: var(--muted); font-size: 0.86rem;"></div>
+          <strong id="result-title" style="font-size: 1.05rem;">Extracted Table</strong>
+          <div id="result-summary" style="color: var(--muted); font-size: 0.86rem; margin-top: 2px;"></div>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
           <select id="export-format" title="Choose CSV format">
@@ -359,7 +509,7 @@
       </div>
     </div>
 
-    <footer style="text-align: center; color: var(--muted); font-size: 0.84rem; margin-top: 28px;">
+    <footer>
       <strong>Privacy first:</strong> Uploaded PDFs, statements, and receipt photos are processed in memory and never stored on our servers.
     </footer>
   </div>
@@ -367,12 +517,12 @@
   <div class="modal-backdrop hidden" id="upgrade-modal">
     <div class="modal">
       <h3>Unlock CleanSheet Pro</h3>
-      <p>Get unlimited batch PDF &amp; receipt extractions, QuickBooks/Xero presets, and priority processing.</p>
-      <div style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
+      <p style="margin-top: 6px;">Get unlimited batch PDF &amp; receipt extractions, QuickBooks/Xero presets, and priority processing.</p>
+      <div style="display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;">
         <a class="btn btn-green" href="#checkout" id="checkout-link" target="_blank" rel="noopener">Upgrade — $15/mo</a>
         <button class="btn btn-secondary" id="close-modal-btn" type="button">Close</button>
       </div>
-      <hr style="border: 0; border-top: 1px solid var(--border); margin: 18px 0;" />
+      <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;" />
       <strong style="font-size: 0.9rem;">Already paid? Enter your License Key</strong>
       <div class="input-row" style="margin-top: 8px;">
         <input type="text" id="license-key-input" placeholder="Paste license key..." />
@@ -406,8 +556,9 @@
       const pill = $("credits-pill");
       if (isPro()) {
         pill.textContent = "PRO • Unlimited";
-        pill.style.borderColor = "rgba(16, 185, 129, 0.5)";
-        pill.style.color = "#6ee7b7";
+        pill.style.borderColor = "#6ee7b7";
+        pill.style.background = "#ecfdf5";
+        pill.style.color = "#047857";
         return;
       }
       const left = Math.max(0, FREE_LIMIT - getUses());
@@ -493,7 +644,7 @@
     $("clear-btn").addEventListener("click", () => {
       selectedFiles = [];
       fileInput.value = "";
-      $("file-label").textContent = "Drop one or many PDFs, PNGs, JPGs, or WEBPs here (or click to browse)";
+      $("file-label").textContent = "Drop PDFs, PNGs, JPGs, or WEBPs here (or click to browse)";
       extractBtn.disabled = true;
       extractBtn.textContent = "Extract to Table";
       $("clear-btn").classList.add("hidden");
