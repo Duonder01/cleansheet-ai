@@ -153,6 +153,15 @@ def call_gemini_extract(file_bytes: bytes, mime_type: str, mode: str, api_key: s
             str_row = str_row[:len(columns)]
         norm_rows.append(str_row)
 
+    if norm_rows:
+        non_empty_indices = [
+            idx for idx in range(len(columns))
+            if any(row[idx].strip() for row in norm_rows)
+        ]
+        if non_empty_indices:
+            columns = [columns[idx] for idx in non_empty_indices]
+            norm_rows = [[row[idx] for idx in non_empty_indices] for row in norm_rows]
+
     return {
         "columns": columns,
         "rows": norm_rows,
