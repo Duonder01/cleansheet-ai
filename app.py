@@ -22,6 +22,8 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 MODE_PROMPTS = {
     "statement": (
         "Extract every transaction from this bank or credit card statement. "
+        "If the page is an account summary without individual dated transactions, extract the financial summary line items "
+        "(such as Previous Balance, Payments, New Purchases, Cash Advances, Fees, Interest, New Balance) using the statement closing/due date. "
         "Return a JSON object with keys: "
         '"columns" (exact array: ["Date", "Description", "Category", "Amount", "Type", "Balance"]), '
         '"rows" (array of string arrays matching the columns; use YYYY-MM-DD for dates, plain numbers without currency symbols for Amount/Balance, and "Debit" or "Credit" for Type), '
