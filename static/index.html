@@ -216,6 +216,42 @@
       opacity: 1;
       transform: translateY(0);
     }
+    .file-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .file-chip span.size {
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+    .file-chip button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 3px;
+      border-radius: 999px;
+    }
+    .file-chip button:hover {
+      color: var(--red);
+      background: #fee2e2;
+    }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -622,6 +658,8 @@
         <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
       </div>
 
+      <div class="file-list hidden" id="file-list"></div>
+
       <div class="controls">
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button class="btn" id="extract-btn" type="button" disabled>Extract to Table</button>
@@ -824,10 +862,13 @@
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropzone.classList.remove("dragover");
-      if (e.dataTransfer.files.length) setFiles(Array.from(e.dataTransfer.files));
+      if (e.dataTransfer.files.length) addFiles(Array.from(e.dataTransfer.files));
     });
     fileInput.addEventListener("change", () => {
-      if (fileInput.files.length) setFiles(Array.from(fileInput.files));
+      if (fileInput.files.length) {
+        addFiles(Array.from(fileInput.files));
+        fileInput.value = "";
+      }
     });
 
     function clearPreviewUrls() {
@@ -887,52 +928,93 @@
       showDocPreview(Number(e.target.value));
     });
 
-    $("clear-btn").addEventListener("click", () => {
-      clearPreviewUrls();
-      selectedFiles = [];
-      fileInput.value = "";
-      $("file-label").textContent = "Drop PDFs, PNGs, JPGs, or WEBPs here (or click to browse)";
-      extractBtn.disabled = true;
-      extractBtn.textContent = "Extract to Table";
-      $("clear-btn").classList.add("hidden");
-      $("sample-btn").classList.remove("hidden");
-      $("result-card").classList.add("hidden");
-      tableData = { columns: [], rows: [] };
-      updateSplitView(false);
-      setStatus("");
-    });
-
-    function setFiles(files) {
-      clearPreviewUrls();
-      selectedFiles = files;
-      previewUrls = files.map((f) => URL.createObjectURL(f));
-      previewVisible = true;
+    function syncFileUI() {
+      const listEl = $("file-list");
+      listEl.innerHTML = "";
 
       const select = $("doc-preview-select");
       select.innerHTML = "";
-      files.forEach((f, idx) => {
+      selectedFiles.forEach((f, idx) => {
         const opt = document.createElement("option");
         opt.value = String(idx);
         opt.textContent = f.name;
         select.appendChild(opt);
-      });
-      select.classList.toggle("hidden", files.length <= 1);
-      showDocPreview(0);
 
-      if (files.length === 1) {
-        $("file-label").textContent = `Selected: ${files[0].name} (${(files[0].size / 1024).toFixed(1)} KB)`;
-        extractBtn.textContent = `Extract "${files[0].name}"`;
+        const chip = document.createElement("div");
+        chip.className = "file-chip";
+        chip.innerHTML = `<span>${f.name}</span><span class="size">${(f.size / 1024).toFixed(0)} KB</span>`;
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.title = `Remove ${f.name}`;
+        rm.textContent = "×";
+        rm.addEventListener("click", () => removeFileAt(idx));
+        chip.appendChild(rm);
+        listEl.appendChild(chip);
+      });
+
+      listEl.classList.toggle("hidden", selectedFiles.length === 0);
+      select.classList.toggle("hidden", selectedFiles.length <= 1);
+
+      if (selectedFiles.length === 0) {
+        $("file-label").textContent = "Drop PDFs, PNGs, JPGs, or WEBPs here (or click to browse)";
+        extractBtn.disabled = true;
+        extractBtn.textContent = "Extract to Table";
+        $("clear-btn").classList.add("hidden");
+        $("sample-btn").classList.remove("hidden");
+        updateSplitView(false);
+        return;
+      }
+
+      showDocPreview(0);
+      if (selectedFiles.length === 1) {
+        $("file-label").textContent = `1 file ready — drop or click to add more to batch`;
+        extractBtn.textContent = `Extract "${selectedFiles[0].name}"`;
       } else {
-        const totalKb = files.reduce((s, f) => s + f.size, 0) / 1024;
-        $("file-label").textContent = `Selected ${files.length} files (${totalKb.toFixed(1)} KB total) — will merge into 1 CSV`;
-        extractBtn.textContent = `Extract & Merge ${files.length} Files`;
+        const totalKb = selectedFiles.reduce((s, f) => s + f.size, 0) / 1024;
+        $("file-label").textContent = `${selectedFiles.length} files in batch (${totalKb.toFixed(1)} KB) — drop or click to add more`;
+        extractBtn.textContent = `Extract & Merge ${selectedFiles.length} Files`;
       }
       extractBtn.disabled = false;
       $("clear-btn").classList.remove("hidden");
       $("sample-btn").classList.add("hidden");
+    }
+
+    function removeFileAt(index) {
+      if (previewUrls[index]) URL.revokeObjectURL(previewUrls[index]);
+      selectedFiles.splice(index, 1);
+      previewUrls.splice(index, 1);
+      syncFileUI();
+      showToast("File removed from batch");
+    }
+
+    $("clear-btn").addEventListener("click", () => {
+      clearPreviewUrls();
+      selectedFiles = [];
+      fileInput.value = "";
+      $("result-card").classList.add("hidden");
+      tableData = { columns: [], rows: [] };
+      syncFileUI();
+      setStatus("");
+    });
+
+    function addFiles(newFiles) {
+      let added = 0;
+      newFiles.forEach((file) => {
+        const exists = selectedFiles.some((f) => f.name === file.name && f.size === file.size);
+        if (!exists) {
+          selectedFiles.push(file);
+          previewUrls.push(URL.createObjectURL(file));
+          added++;
+        }
+      });
+      previewVisible = true;
       $("result-card").classList.add("hidden");
       tableData = { columns: [], rows: [] };
       setStatus("");
+      syncFileUI();
+      if (added > 0 && selectedFiles.length > added) {
+        showToast(`Added ${added} file${added === 1 ? "" : "s"} to batch`);
+      }
     }
 
     function setStatus(msg, isError = false) {
@@ -963,8 +1045,7 @@
       extractBtn.disabled = true;
 
       const isBatch = selectedFiles.length > 1;
-      let mergedColumns = [];
-      let mergedRows = [];
+      let fileResults = [];
       let summaries = [];
       let errors = [];
 
@@ -987,12 +1068,11 @@
             continue;
           }
 
-          if (!mergedColumns.length) {
-            mergedColumns = isBatch ? ["Source File", ...data.columns] : [...data.columns];
-          }
-          for (const row of data.rows || []) {
-            mergedRows.push(isBatch ? [file.name, ...row] : [...row]);
-          }
+          fileResults.push({
+            fileName: file.name,
+            columns: data.columns || [],
+            rows: data.rows || [],
+          });
           if (data.summary) summaries.push(data.summary);
 
           localStorage.setItem("cleansheet_uses", String(getUses() + 1));
@@ -1000,9 +1080,30 @@
           setProgress(((i + 1) / selectedFiles.length) * 100);
         }
 
-        if (!mergedRows.length && errors.length) {
+        const totalExtractedRows = fileResults.reduce((s, r) => s + r.rows.length, 0);
+        if (!totalExtractedRows && errors.length) {
           throw new Error(errors.join(" | "));
         }
+
+        // Merge by column name so files with different schemas never misalign
+        const mergedColumns = isBatch ? ["Source File"] : [];
+        fileResults.forEach((res) => {
+          res.columns.forEach((col) => {
+            if (!mergedColumns.includes(col)) mergedColumns.push(col);
+          });
+        });
+
+        const mergedRows = [];
+        fileResults.forEach((res) => {
+          res.rows.forEach((row) => {
+            const aligned = mergedColumns.map((col) => {
+              if (isBatch && col === "Source File") return res.fileName;
+              const idx = res.columns.indexOf(col);
+              return idx >= 0 ? (row[idx] ?? "") : "";
+            });
+            mergedRows.push(aligned);
+          });
+        });
 
         const label = isBatch
           ? `Merged ${selectedFiles.length - errors.length} of ${selectedFiles.length} files`
