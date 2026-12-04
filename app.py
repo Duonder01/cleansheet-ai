@@ -43,6 +43,16 @@ MODE_PROMPTS = {
         '"rows" (array of string arrays matching the columns, one row per record), '
         'and "summary" (short 1-sentence description of the extracted table).'
     ),
+    "auto": (
+        "First classify this document as either 'statement' (bank/credit card statement), "
+        "'invoice' (invoice or receipt), or 'table' (any other tabular document). "
+        "Then extract all line items/transactions: "
+        "- If 'statement', use columns [\"Date\", \"Description\", \"Category\", \"Amount\", \"Type\", \"Balance\"] "
+        "(if it is a statement summary without dated transactions, extract the summary line items using the closing date; use YYYY-MM-DD, plain numbers, and Debit/Credit). "
+        "- If 'invoice', use columns [\"Vendor\", \"Date\", \"Invoice #\", \"Item Description\", \"Qty\", \"Unit Price\", \"Tax\", \"Total\", \"Currency\"]. "
+        "- If 'table', auto-detect the cleanest column headers. "
+        'Return a JSON object with keys: "doc_type" ("statement", "invoice", or "table"), "columns", "rows", and "summary".'
+    ),
 }
 
 SAMPLE_DATA = {
@@ -162,7 +172,12 @@ def call_gemini_extract(file_bytes: bytes, mime_type: str, mode: str, api_key: s
             columns = [columns[idx] for idx in non_empty_indices]
             norm_rows = [[row[idx] for idx in non_empty_indices] for row in norm_rows]
 
+    doc_type = str(parsed.get("doc_type") or mode).lower()
+    if doc_type not in {"statement", "invoice", "table"}:
+        doc_type = "table"
+
     return {
+        "doc_type": doc_type,
         "columns": columns,
         "rows": norm_rows,
         "summary": str(parsed.get("summary") or ""),

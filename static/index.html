@@ -647,6 +647,10 @@
           <strong>Any PDF Table</strong>
           <span>Auto-detects columns and extracts every row</span>
         </button>
+        <button class="mode-btn" data-mode="auto" type="button">
+          <strong>Auto-Detect (Smart Sort)</strong>
+          <span>Mix statements, receipts &amp; tables in one batch</span>
+        </button>
       </div>
 
       <div class="dropzone" id="dropzone">
@@ -691,9 +695,11 @@
           <button class="btn btn-secondary hidden" id="toggle-preview-btn" type="button">Hide Document</button>
           <button class="btn btn-secondary" id="copy-tsv-btn" type="button">Copy for Sheets</button>
           <button class="btn btn-green" id="download-csv-btn" type="button">Download CSV</button>
+          <button class="btn btn-secondary hidden" id="download-split-btn" type="button">Download Split CSVs</button>
         </div>
       </div>
 
+      <div class="breakdown hidden" id="group-bar" style="margin-top: 12px; align-items: center;"></div>
       <div class="summary-grid" id="summary-grid"></div>
       <div class="breakdown" id="breakdown"></div>
 
@@ -743,6 +749,8 @@
     let tableData = { columns: [], rows: [] };
     let previewUrls = [];
     let previewVisible = true;
+    let lastFileResults = [];
+    let activeGroupFilter = "all";
 
     const $ = (id) => document.getElementById(id);
     const dropzone = $("dropzone");
@@ -1027,6 +1035,9 @@
       try {
         const res = await fetch(`/api/sample?mode=${encodeURIComponent(selectedMode)}`);
         const data = await res.json();
+        lastFileResults = [];
+        $("group-bar").classList.add("hidden");
+        $("download-split-btn").classList.add("hidden");
         renderTable(data, "Sample Data (Demo)");
         setStatus("Sample loaded. Edit any cell or click Download CSV.");
       } catch (err) {
@@ -1070,6 +1081,7 @@
 
           fileResults.push({
             fileName: file.name,
+            docType: data.doc_type || selectedMode || "table",
             columns: data.columns || [],
             rows: data.rows || [],
           });
@@ -1085,41 +1097,21 @@
           throw new Error(errors.join(" | "));
         }
 
-        // Merge by column name so files with different schemas never misalign
-        const mergedColumns = isBatch ? ["Source File"] : [];
-        fileResults.forEach((res) => {
-          res.columns.forEach((col) => {
-            if (!mergedColumns.includes(col)) mergedColumns.push(col);
-          });
-        });
-
-        const mergedRows = [];
-        fileResults.forEach((res) => {
-          res.rows.forEach((row) => {
-            const aligned = mergedColumns.map((col) => {
-              if (isBatch && col === "Source File") return res.fileName;
-              const idx = res.columns.indexOf(col);
-              return idx >= 0 ? (row[idx] ?? "") : "";
-            });
-            mergedRows.push(aligned);
-          });
-        });
+        lastFileResults = fileResults;
+        activeGroupFilter = "all";
 
         const label = isBatch
           ? `Merged ${selectedFiles.length - errors.length} of ${selectedFiles.length} files`
           : `Extracted from ${selectedFiles[0].name}`;
 
-        renderTable({
-          columns: mergedColumns,
-          rows: mergedRows,
-          summary: summaries.slice(0, 2).join(" • "),
-        }, label);
+        renderGroupBar();
+        renderFilteredResults(label, summaries.slice(0, 2).join(" • "));
 
         if (errors.length) {
-          setStatus(`Extracted ${mergedRows.length} rows with ${errors.length} file error(s): ${errors[0]}`, true);
+          setStatus(`Extracted ${totalExtractedRows} rows with ${errors.length} file error(s): ${errors[0]}`, true);
         } else {
-          setStatus(`Done! Extracted ${mergedRows.length} rows.`);
-          showToast(`Extracted ${mergedRows.length} rows`);
+          setStatus(`Done! Extracted ${totalExtractedRows} rows.`);
+          showToast(`Extracted ${totalExtractedRows} rows`);
         }
       } catch (err) {
         setStatus(err.message, true);
@@ -1127,6 +1119,123 @@
         extractBtn.disabled = false;
         setTimeout(() => setProgress(null), 500);
       }
+    });
+
+    const TYPE_LABELS = {
+      statement: "Statements",
+      invoice: "Invoices / Receipts",
+      table: "Other Tables",
+    };
+
+    function mergeResults(results, includeSourceFile, includeDocType) {
+      const mergedColumns = [];
+      if (includeSourceFile) mergedColumns.push("Source File");
+      if (includeDocType) mergedColumns.push("Doc Type");
+
+      results.forEach((res) => {
+        res.columns.forEach((col) => {
+          if (!mergedColumns.includes(col)) mergedColumns.push(col);
+        });
+      });
+
+      const mergedRows = [];
+      results.forEach((res) => {
+        res.rows.forEach((row) => {
+          const aligned = mergedColumns.map((col) => {
+            if (includeSourceFile && col === "Source File") return res.fileName;
+            if (includeDocType && col === "Doc Type") return TYPE_LABELS[res.docType] || res.docType;
+            const idx = res.columns.indexOf(col);
+            return idx >= 0 ? (row[idx] ?? "") : "";
+          });
+          mergedRows.push(aligned);
+        });
+      });
+
+      return { columns: mergedColumns, rows: mergedRows };
+    }
+
+    function renderGroupBar() {
+      const bar = $("group-bar");
+      const splitBtn = $("download-split-btn");
+      bar.innerHTML = "";
+
+      const typesPresent = Array.from(new Set(lastFileResults.map((r) => r.docType)));
+      if (typesPresent.length <= 1) {
+        bar.classList.add("hidden");
+        splitBtn.classList.add("hidden");
+        return;
+      }
+
+      bar.classList.remove("hidden");
+      splitBtn.classList.remove("hidden");
+
+      const groups = [
+        { key: "all", label: `All Combined (${lastFileResults.reduce((s, r) => s + r.rows.length, 0)})` },
+        ...typesPresent.map((t) => ({
+          key: t,
+          label: `${TYPE_LABELS[t] || t} (${lastFileResults.filter((r) => r.docType === t).reduce((s, r) => s + r.rows.length, 0)})`,
+        })),
+      ];
+
+      groups.forEach((g) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = g.key === activeGroupFilter ? "btn" : "btn btn-secondary";
+        btn.style.padding = "6px 12px";
+        btn.style.fontSize = "0.82rem";
+        btn.textContent = g.label;
+        btn.addEventListener("click", () => {
+          activeGroupFilter = g.key;
+          renderGroupBar();
+          renderFilteredResults($("result-title").textContent, $("result-summary").textContent);
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderFilteredResults(label, summaryText) {
+      const filtered = activeGroupFilter === "all"
+        ? lastFileResults
+        : lastFileResults.filter((r) => r.docType === activeGroupFilter);
+
+      const typesPresent = new Set(filtered.map((r) => r.docType));
+      const isBatch = lastFileResults.length > 1;
+      const includeDocType = activeGroupFilter === "all" && typesPresent.size > 1;
+      const merged = mergeResults(filtered, isBatch, includeDocType);
+
+      renderTable({
+        columns: merged.columns,
+        rows: merged.rows,
+        summary: summaryText,
+      }, label);
+    }
+
+    $("download-split-btn").addEventListener("click", () => {
+      const typesPresent = Array.from(new Set(lastFileResults.map((r) => r.docType)));
+      const format = $("export-format").value;
+      typesPresent.forEach((docType, idx) => {
+        const groupResults = lastFileResults.filter((r) => r.docType === docType);
+        const merged = mergeResults(groupResults, groupResults.length > 1, false);
+        const saved = tableData;
+        tableData = merged;
+        const exported = buildExportData(format);
+        tableData = saved;
+
+        const lines = [
+          exported.columns.map(escapeCsv).join(","),
+          ...exported.rows.map((r) => r.map(escapeCsv).join(",")),
+        ];
+        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        setTimeout(() => {
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `cleansheet-${docType}s-${format}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }, idx * 200);
+      });
+      showToast(`Downloading ${typesPresent.length} separate CSV files`);
     });
 
     function parseNum(val) {
