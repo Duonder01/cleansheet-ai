@@ -130,15 +130,21 @@ def call_gemini_extract(file_bytes: bytes, mime_type: str, mode: str, api_key: s
         raise RuntimeError("Gemini returned an empty response.")
 
     parsed = json.loads(raw_text)
+    if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict):
+        parsed = parsed[0]
     if not isinstance(parsed, dict) or "columns" not in parsed or "rows" not in parsed:
         raise RuntimeError("AI response did not match expected table format.")
 
     columns = [str(c) for c in parsed.get("columns", [])]
     norm_rows = []
     for row in parsed.get("rows", []):
-        if not isinstance(row, list):
+        if isinstance(row, dict):
+            str_row = ["" if row.get(col) is None else str(row.get(col)) for col in columns]
+        elif isinstance(row, list):
+            str_row = ["" if v is None else str(v) for v in row]
+        else:
             continue
-        str_row = ["" if v is None else str(v) for v in row]
+
         if len(str_row) < len(columns):
             str_row.extend([""] * (len(columns) - len(str_row)))
         elif len(str_row) > len(columns):
