@@ -722,7 +722,12 @@
     </div>
 
     <footer>
-      <strong>Privacy first:</strong> Uploaded PDFs, statements, and receipt photos are processed in memory and never stored on our servers.
+      <div><strong>Privacy first:</strong> Uploaded PDFs, statements, and receipt photos are processed in memory and never stored on our servers.</div>
+      <div style="margin-top: 8px; display: flex; justify-content: center; gap: 14px;">
+        <a href="#privacy" id="open-privacy-link" style="color: var(--accent); text-decoration: none; font-weight: 500;">Privacy Policy</a>
+        <span>&bull;</span>
+        <a href="#terms" id="open-terms-link" style="color: var(--accent); text-decoration: none; font-weight: 500;">Terms of Service</a>
+      </div>
     </footer>
   </div>
 
@@ -743,6 +748,16 @@
         <button class="btn" id="verify-license-btn" type="button">Unlock</button>
       </div>
       <div class="status" id="license-status"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="legal-modal">
+    <div class="modal" style="max-width: 560px; max-height: 82vh; overflow-y: auto;">
+      <h3 id="legal-modal-title">Privacy Policy &amp; Terms</h3>
+      <div id="legal-modal-body" style="color: var(--muted); font-size: 0.9rem; margin-top: 10px; line-height: 1.6;"></div>
+      <div style="margin-top: 18px;">
+        <button class="btn btn-secondary" id="close-legal-btn" type="button">Close</button>
+      </div>
     </div>
   </div>
 
@@ -1594,6 +1609,39 @@
 
     $("close-modal-btn").addEventListener("click", () => {
       $("upgrade-modal").classList.add("hidden");
+    });
+
+    function openLegalModal(type) {
+      const title = $("legal-modal-title");
+      const body = $("legal-modal-body");
+      if (type === "privacy") {
+        title.textContent = "Privacy Policy";
+        body.innerHTML = `
+          <p><strong>1. Document Handling:</strong> CleanSheet AI processes uploaded PDFs, bank statements, and receipt images in memory only to extract tabular data. We do not store your uploaded files or extracted spreadsheets on our servers.</p>
+          <p style="margin-top: 10px;"><strong>2. Third-Party AI Processing:</strong> To perform extraction, uploaded document data is transmitted securely to the Google Gemini API. Please avoid uploading documents if you are not comfortable with automated AI processing.</p>
+          <p style="margin-top: 10px;"><strong>3. Payments &amp; Local Storage:</strong> Pro subscriptions and license keys are processed by Gumroad. Your browser stores your local usage count and Pro unlock state in <code>localStorage</code>.</p>
+        `;
+      } else {
+        title.textContent = "Terms of Service";
+        body.innerHTML = `
+          <p><strong>1. Service Provided As-Is:</strong> CleanSheet AI is provided on an "as-is" and "as-available" basis without warranties of any kind.</p>
+          <p style="margin-top: 10px;"><strong>2. Verify Your Numbers:</strong> AI extraction can occasionally misread blurry text, formatting, or numbers. You are solely responsible for reviewing and verifying all extracted CSV data before filing taxes, making financial decisions, or importing into QuickBooks, Xero, or other accounting software.</p>
+          <p style="margin-top: 10px;"><strong>3. Acceptable Use:</strong> You confirm that you have the legal right to upload and process any documents you submit.</p>
+        `;
+      }
+      $("legal-modal").classList.remove("hidden");
+    }
+
+    $("open-privacy-link").addEventListener("click", (e) => {
+      e.preventDefault();
+      openLegalModal("privacy");
+    });
+    $("open-terms-link").addEventListener("click", (e) => {
+      e.preventDefault();
+      openLegalModal("terms");
+    });
+    $("close-legal-btn").addEventListener("click", () => {
+      $("legal-modal").classList.add("hidden");
     });
   </script>
 </body>
