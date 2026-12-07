@@ -849,6 +849,7 @@
         const data = await res.json();
         if (!res.ok || !data.valid) throw new Error(data.error || "Invalid license key.");
         localStorage.setItem("cleansheet_pro", "1");
+        localStorage.setItem("cleansheet_license_key", key);
         updateCreditsPill();
         lStatus.textContent = "Pro unlocked! Enjoy unlimited extractions.";
         setTimeout(() => $("upgrade-modal").classList.add("hidden"), 900);
@@ -1108,10 +1109,15 @@
           form.append("file", file);
           form.append("mode", selectedMode);
           if (localKey) form.append("api_key", localKey);
+          const savedLicense = (localStorage.getItem("cleansheet_license_key") || "").trim();
+          if (savedLicense) form.append("license_key", savedLicense);
 
           const res = await fetch("/api/extract", { method: "POST", body: form });
           const data = await res.json();
           if (!res.ok) {
+            if (res.status === 429) {
+              $("upgrade-modal").classList.remove("hidden");
+            }
             errors.push(`${file.name}: ${data.error || "Extraction failed"}`);
             continue;
           }

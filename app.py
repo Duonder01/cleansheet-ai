@@ -3,9 +3,11 @@ import hmac
 import json
 import mimetypes
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import defaultdict
 from flask import Flask, jsonify, request, send_from_directory
 
 app = Flask(__name__, static_folder="static")
@@ -18,6 +20,11 @@ ALLOWED_MIME_TYPES = {
     "image/webp",
 }
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+FREE_DAILY_LIMIT = int(os.environ.get("FREE_DAILY_LIMIT", "5"))
+RATE_WINDOW_SECONDS = 24 * 60 * 60
+
+_ip_usage = defaultdict(list)
+_license_cache = {}  # key -> expires_at_ts
 
 MODE_PROMPTS = {
     "statement": (
@@ -123,14 +130,20 @@ def call_gemini_extract(file_bytes: bytes, mime_type: str, mode: str, api_key: s
         method="POST",
     )
 
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        err_text = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Gemini API error ({exc.code}): {err_text}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Network error contacting Gemini API: {exc.reason}") from exc
+    body = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            err_text = exc.read().decode("utf-8", errors="replace")
+            if exc.code == 429 and attempt == 0:
+                time.sleep(2)
+                continue
+            raise RuntimeError(f"Gemini API error ({exc.code}): {err_text}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Network error contacting Gemini API: {exc.reason}") from exc
 
     candidates = body.get("candidates") or []
     if not candidates:
@@ -203,13 +216,19 @@ def config():
 
 
 def verify_license_key(key: str) -> bool:
-    """Verify a Pro license key against PRO_LICENSE_KEYS or Gumroad."""
+    """Verify a Pro license key against PRO_LICENSE_KEYS or Gumroad (with short cache)."""
     cleaned = key.strip()
     if not cleaned:
         return False
 
+    now = time.time()
+    cached_until = _license_cache.get(cleaned)
+    if cached_until and cached_until > now:
+        return True
+
     env_keys = [k.strip() for k in os.environ.get("PRO_LICENSE_KEYS", "").split(",") if k.strip()]
     if any(hmac.compare_digest(cleaned, valid) for valid in env_keys):
+        _license_cache[cleaned] = now + 600
         return True
 
     gumroad_id = os.environ.get("GUMROAD_PRODUCT_ID", "").strip()
@@ -222,11 +241,34 @@ def verify_license_key(key: str) -> bool:
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
                 res = json.loads(resp.read().decode("utf-8"))
-                return bool(res.get("success")) and not res.get("purchase", {}).get("refunded", False)
+                ok = bool(res.get("success")) and not res.get("purchase", {}).get("refunded", False)
+                if ok:
+                    _license_cache[cleaned] = now + 600
+                return ok
         except Exception:
             return False
 
     return False
+
+
+def get_client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+def check_and_record_ip_quota(ip: str) -> bool:
+    """Return True if under daily free limit, False if exceeded."""
+    now = time.time()
+    cutoff = now - RATE_WINDOW_SECONDS
+    recent = [ts for ts in _ip_usage[ip] if ts > cutoff]
+    if len(recent) >= FREE_DAILY_LIMIT:
+        _ip_usage[ip] = recent
+        return False
+    recent.append(now)
+    _ip_usage[ip] = recent
+    return True
 
 
 @app.route("/api/verify-license", methods=["POST"])
@@ -266,11 +308,20 @@ def extract():
         return jsonify({"error": f"Unsupported file type: {mime_type}. Use PDF, PNG, JPG, or WEBP."}), 400
 
     mode = request.form.get("mode", "statement")
-    api_key = (request.form.get("api_key") or os.environ.get("GEMINI_API_KEY") or "").strip()
+    user_api_key = (request.form.get("api_key") or "").strip()
+    license_key = (request.form.get("license_key") or "").strip()
+    api_key = user_api_key or (os.environ.get("GEMINI_API_KEY") or "").strip()
     if not api_key:
         return jsonify({
             "error": "Missing Gemini API key. Add GEMINI_API_KEY on the server or paste a free key in Settings."
         }), 400
+
+    # Enforce server-side daily free limit unless user supplied their own key or a valid Pro license
+    if not user_api_key and not verify_license_key(license_key):
+        if not check_and_record_ip_quota(get_client_ip()):
+            return jsonify({
+                "error": "Daily free limit reached. Upgrade to CleanSheet Pro for unlimited extractions."
+            }), 429
 
     try:
         result = call_gemini_extract(file_bytes, mime_type, mode, api_key)
